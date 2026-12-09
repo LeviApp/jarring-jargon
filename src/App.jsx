@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import Entry from "./components/Entry"
 import logo from "./assets/JarringJargonLogo.png"
 import "./App.css"
@@ -8,44 +8,52 @@ function App() {
   const [specialty, setSpecialty] = useState("")
   const [complexText, setComplexText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
 
   const [uiMode, setUIMode] = useState(false)
 
-const SIMPLIFY_URL = import.meta.env.VITE_JARRING_JARGON_API_URL || 'http://localhost:8000/simplify';
+  const SIMPLIFY_URL = import.meta.env.VITE_JARRING_JARGON_API_URL || 'http://localhost:8000/simplify';
 
-const simplifyJargon = async (context, jargon) => {
-  const trimmed = jargon.trim();
-  if (!trimmed || isLoading) return;
+  const simplifyJargon = async (context, jargon) => {
+    const trimmed = jargon.trim()
+    if (!trimmed || isLoading) return
 
-  setIsLoading(true);
+    setIsLoading(true)
+    setErrorMessage("")
 
-  try {
-    const response = await fetch(SIMPLIFY_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        jargon: trimmed,
-        context,
-      }),
-    });
+    try {
+      const response = await fetch(SIMPLIFY_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          jargon: trimmed,
+          context,
+        }),
+      })
 
-    const data = await response.json();
+      const data = await response.json().catch(() => null)
 
-    if (!response.ok) {
-      console.warn("Simplify request failed:", response.status, data?.detail || data);
-      return;
+      if (!response.ok) {
+        console.warn("Simplify request failed:", response.status, data?.detail || data)
+        if (response.status === 429) {
+          setErrorMessage("Rate limit reached. Please try again tomorrow.")
+        } else {
+          setErrorMessage("Could not simplify text right now. Please try again later.")
+        }
+        return
+      }
+
+      const items = Array.isArray(data?.simplified) ? data.simplified : []
+      setEntries([...items])
+    } catch (error) {
+      console.error("Network error calling /simplify:", error)
+      setErrorMessage("Unable to reach the server. Please try again later.")
+    } finally {
+      setIsLoading(false)
     }
-
-    const items = Array.isArray(data?.simplified) ? data.simplified : [];
-    setEntries([...items]);
-  } catch (error) {
-    console.error("Network error calling /simplify:", error);
-  } finally {
-    setIsLoading(false);
   }
-};
 
 
 
@@ -88,26 +96,37 @@ const simplifyJargon = async (context, jargon) => {
             <h2>Complex Text</h2>
             <textarea onChange={(e) => setComplexText(e.target.value)} type="text" />
           </div>
-          <button disabled={isLoading} onClick={() => simplifyJargon(specialty, complexText)}>
-            {isLoading ? "Simplifying..." : "Simplify"}
-          </button>
+          <div className="submitRow">
+            <button
+              className={isLoading ? "is-loading" : undefined}
+              disabled={isLoading || !complexText.trim()}
+              onClick={() => simplifyJargon(specialty, complexText)}
+            >
+              {isLoading ? "Simplifying..." : "Simplify"}
+            </button>
+            {errorMessage && (
+              <p className="errorMessage" role="alert">
+                {errorMessage}
+              </p>
+            )}
+          </div>
         </section>
-<section className={`${uiMode ? "lightMode" : "darkMode"} solution`}>
-  {isLoading && (
-    <div className="loadingOverlay" role="status" aria-live="polite">
-      <div className="loadingSpinner" aria-hidden="true" />
-      <p>Loading...</p>
-    </div>
-  )}
+        <section className={`${uiMode ? "lightMode" : "darkMode"} solution`}>
+          {isLoading && (
+            <div className="loadingOverlay" role="status" aria-live="polite">
+              <div className="loadingSpinner" aria-hidden="true" />
+              <p>Loading...</p>
+            </div>
+          )}
 
-  <div className={`solutionEntries ${isLoading ? "isDimmed" : ""}`}>
-    {entries.map((entry, i) => {
-      return (
-        <Entry key={i} entry={entry} index={i + 1} />
-      )
-    })}
-  </div>
-</section>
+          <div className={`solutionEntries ${isLoading ? "isDimmed" : ""}`}>
+            {entries.map((entry, i) => {
+              return (
+                <Entry key={i} entry={entry} index={i + 1} />
+              )
+            })}
+          </div>
+        </section>
       </div>
     </>
   )
