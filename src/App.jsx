@@ -1,22 +1,53 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import Entry from "./components/Entry"
 import logo from "./assets/JarringJargonLogo.png"
 import "./App.css"
 function App() {
 
-  const [dictionary, setDictionary] = useState([{ context: "LEGAL", explanation: "This is a legal description." }, { context: "MEDICAL", explanation: "This is a medical description." }])
-  const dictCount = dictionary.length;
+  const [entries, setEntries] = useState([])
+  const [specialty, setSpecialty] = useState("")
+  const [complexText, setComplexText] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
 
-  const [input, setInput] = useState("")
   const [uiMode, setUIMode] = useState(false)
 
-  const fetchWords = async (word) => {
-    const words = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`)
+const SIMPLIFY_URL = "https://jarring-jargon-api.fastapicloud.dev/simplify";
 
-    const wordJson = await words.json();
-    setDictionary([...dictionary, ...wordJson])
-    console.log({ wordJson })
+const simplifyJargon = async (context, jargon) => {
+  console.log({context, jargon})
+  const trimmed = jargon.trim();
+  if (!trimmed || isLoading) return;
+
+  setIsLoading(true);
+
+  try {
+    const response = await fetch(SIMPLIFY_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        jargon: trimmed,
+        context,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.warn("Simplify request failed:", response.status, data?.detail || data);
+      return;
+    }
+
+    const items = Array.isArray(data?.simplified) ? data.simplified : [];
+    setEntries((prev) => [...items]);
+    console.log({ data, items });
+  } catch (error) {
+    console.error("Network error calling /simplify:", error);
+  } finally {
+    setIsLoading(false);
   }
+};
 
 
 
@@ -53,21 +84,32 @@ function App() {
         <section className={`${uiMode ? "lightMode" : "darkMode"}`}>
           <div className='inputField'>
             <h2>Specialty</h2>
-            <input type="text" />
+            <input onChange={(e) => setSpecialty(e.target.value)} type="text" />
           </div>
           <div className='inputField'>
             <h2>Complex Text</h2>
-            <textarea type="text" />
+            <textarea onChange={(e) => setComplexText(e.target.value)} type="text" />
           </div>
-          <button onClick={() => fetchWords(input)}>Simplify</button>
+          <button disabled={isLoading} onClick={() => simplifyJargon(specialty, complexText)}>
+            {isLoading ? "Simplifying..." : "Simplify"}
+          </button>
         </section>
-        <section className={`${uiMode ? "lightMode" : "darkMode"} solution`}>
-          {dictionary.map((entry, i) => {
-            return (
-              <Entry key={i} entry={entry} index={i + 1} />
-            )
-          })}
-        </section>
+<section className={`${uiMode ? "lightMode" : "darkMode"} solution`}>
+  {isLoading && (
+    <div className="loadingOverlay" role="status" aria-live="polite">
+      <div className="loadingSpinner" aria-hidden="true" />
+      <p>Loading...</p>
+    </div>
+  )}
+
+  <div className={`solutionEntries ${isLoading ? "isDimmed" : ""}`}>
+    {entries.map((entry, i) => {
+      return (
+        <Entry key={i} entry={entry} index={i + 1} />
+      )
+    })}
+  </div>
+</section>
       </div>
     </>
   )
