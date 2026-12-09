@@ -11,10 +11,9 @@ function App() {
 
   const [uiMode, setUIMode] = useState(false)
 
-const SIMPLIFY_URL = "https://jarring-jargon-api.fastapicloud.dev/simplify";
+const SIMPLIFY_URL = import.meta.env.VITE_JARRING_JARGON_API_URL || 'http://localhost:8000/simplify';
 
 const simplifyJargon = async (context, jargon) => {
-  console.log({context, jargon})
   const trimmed = jargon.trim();
   if (!trimmed || isLoading) return;
 
@@ -40,8 +39,7 @@ const simplifyJargon = async (context, jargon) => {
     }
 
     const items = Array.isArray(data?.simplified) ? data.simplified : [];
-    setEntries((prev) => [...items]);
-    console.log({ data, items });
+    setEntries([...items]);
   } catch (error) {
     console.error("Network error calling /simplify:", error);
   } finally {
