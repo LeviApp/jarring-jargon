@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 
+const splitParagraphs = (text = "") =>
+  text
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
 function Entry({ entry }) {
   const [viewMode, setViewMode] = useState("simplified");
 
@@ -14,12 +20,25 @@ function Entry({ entry }) {
     ? `${words.slice(0, 4).join(" ")}...`
     : words.join(" ");
 
+  const headingDisplay = shortOriginal || entry.title || "";
+  const headingLength = headingDisplay.length;
+
+  const headingSizeClass =
+    headingLength >= 28
+      ? "is-heading-compact"
+      : headingLength >= 18
+        ? "is-heading-medium"
+        : "";
+
+  const simplifiedParagraphs = splitParagraphs(entry.explanation);
+  const originalParagraphs = splitParagraphs(originalText);
+
   return (
     <section className="jargon-card">
       <div className="entry-header">
-        <div className="entryHeading">
+        <div className={`entryHeading ${headingSizeClass}`.trim()}>
           <h2>
-            {shortOriginal || entry.title}
+            {headingDisplay}
             {entry.context && (
               <span className="entry-context"> ({entry.context})</span>
             )}
@@ -60,22 +79,30 @@ function Entry({ entry }) {
       </div>
 
       <div className="entry-body-stack">
-        <p
-          className={`entry-body entry-body-layer is-simplified ${
+        <div
+          className={`entry-body-layer is-simplified ${
             viewMode === "simplified" || !isTruncated ? "is-visible" : "is-hidden"
           }`}
         >
-          {entry.explanation}
-        </p>
+          {simplifiedParagraphs.map((paragraph, index) => (
+            <p key={index} className="entry-body">
+              {paragraph}
+            </p>
+          ))}
+        </div>
 
         {isTruncated && (
-          <p
-            className={`entry-body entry-body-layer is-original ${
+          <div
+            className={`entry-body-layer is-original ${
               viewMode === "original" ? "is-visible" : "is-hidden"
             }`}
           >
-            {originalText}
-          </p>
+            {originalParagraphs.map((paragraph, index) => (
+              <p key={index} className="entry-body">
+                {paragraph}
+              </p>
+            ))}
+          </div>
         )}
       </div>
     </section>
